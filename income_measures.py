@@ -14,10 +14,12 @@ import json
 # used to get the absolute path of the income guidelines. needed by pythonanywhere
 import os
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # ensure paths are correct for the latest income guidelines
-fpl_path = os.path.abspath('./data/median_income/FPL/poverty_guidelines_2025.json')
-smi_path = os.path.abspath('./data/median_income/SMI/wa_smi_chart_2025.json')
-ami_path = os.path.abspath('./data/median_income/AMI/seattle_bellevue_hud_ami_2024.json')
+fpl_path = os.path.join(BASE_DIR, "data", "median_income", "FPL", "poverty_guidelines_2026.json")
+smi_path = os.path.join(BASE_DIR, "data", "median_income", "SMI", "wa_smi_chart_2026.json")
+ami_path = os.path.join(BASE_DIR, "data", "median_income", "AMI", "seattle_bellevue_hud_ami_2026.json")
 
 # dictionary containing income guidelines publication year, used by tooltip
 year_published = {}
@@ -27,7 +29,7 @@ with open(fpl_path) as f:
     fpl_data = json.load(f)
     year_published['fpl'] = fpl_data["metadata"]["year"]
     # use income figures for contiguous states + DC
-    fpl_data = fpl_data["poverty_guidelines"]["2024_POVERTY_GUIDELINES_FOR_48_STATES_AND_DC"]
+    fpl_data = fpl_data["poverty_guidelines"]["POVERTY_GUIDELINES_FOR_48_STATES_AND_DC"]
 
 # load most recent SMI measures for WA
 with open(smi_path) as f:
@@ -117,21 +119,25 @@ def calculate_smi(client):
 
 def calculate_ami(client):
     """
-    Calculates the Area Median Income based on HUD 2023 guidelines
+    Calculates the Area Median Income based on json AMI data
     https://www.huduser.gov/portal/datasets/il/il2023/2023summary.odn?states=%24states%24&data=2023&inputname=METRO42660MM7600*Seattle-Bellevue%2C+WA+HUD+Metro+FMR+Area&stname=%24stname%24&statefp=99&year=2023&selection_type=hmfa
-    Uses artificial "caps" rounded to the nearest 50 for each of the income limits: 30%, 
+    Uses artificial "caps" rounded to the nearest 50 for each of the income limits: 30%,
     50% and 80% of the AMI as defined by HUD.
-    Should refactor code to make variable names and calculations clearer.
     """
+    low_income_limits = ami_data["area_median_income"]["low_income_limits"]
+    extremely_low_income_limits = ami_data["area_median_income"]["extremely_low_income_limits"]
+    metadata = ami_data["metadata"]
+
     # AMI is calculated from the median annual income for a family of 4
-    ami_base_household_of_4 = 150700
+    ami_base_household_of_4 = metadata["median_family_income"]
     # 80% low-income limit for a family of 4;
     # for more detail read https://www.huduser.gov/portal/datasets/il/il2022/2022ILCalc3080.odn
-    ami_base_80_percent = 110950
+    ami_base_80_percent = low_income_limits["4"]
     # theoretical median income for a household of 0
-    ami_base_0 = 90400
+    ami_base_0 = extremely_low_income_limits["4"] * 2
     # 80% of the median income for a household of 0
-    ami_base_0_80_percent = 66600
+    increment = low_income_limits["2"] - low_income_limits["1"]
+    ami_base_0_80_percent = low_income_limits["1"] - increment
     # for calculations when the initial AMI is between 70% and 80%
     ami_base_between_70_and_80 = ami_base_80_percent * 1.25
     # initialize to false
